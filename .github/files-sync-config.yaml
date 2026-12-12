@@ -47,3 +47,4 @@ patterns:
       - monitoring-forge/flagrun
       - monitoring-forge/sampdo
       - monitoring-forge/linebuf
+      - monitoring-forge/egressguard
