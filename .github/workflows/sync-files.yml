@@ -29,7 +29,7 @@ jobs:
         if: ${{ steps.tagpr.outputs.tag != ''}}
 
       - name: Sync files
-        uses: wadackel/files-sync-action@80fcb2d79aa9b44b23b9e2a742d3073a34c0c7bc # v3
+        uses: wadackel/files-sync-action@ca57e4495919cd5c8383ef37a7e22b046de10f80 # v3
         with:
           github_token: ${{ steps.app-token.outputs.token }}
         if: ${{ steps.tagpr.outputs.tag != ''}}
