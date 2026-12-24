@@ -1,5 +1,10 @@
 # Changelog
 
+## [v0.0.9](https://github.com/monitoring-forge/github-common/compare/v0.0.8...v0.0.9) - 2026-12-24
+
+- ci: bump wadackel/files-sync-action from 4.0.2 to 4.5.2 in the dependencies group by @dependabot[bot] in https://github.com/monitoring-forge/github-common/pull/43
+- feat: update Dependabot configuration for Go modules and auto-merge w… by @kazeburo in https://github.com/monitoring-forge/github-common/pull/45
+
 ## [v0.0.8](https://github.com/monitoring-forge/github-common/compare/v0.0.7...v0.0.8) - 2026-12-12
 
 - ci: bump Songmu/tagpr from 1.21.3 to 1.21.4 in the tagpr group by @dependabot[bot] in https://github.com/monitoring-forge/github-common/pull/35
