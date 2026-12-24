@@ -27,7 +27,8 @@ async function scenario(change = () => {}) {
     pulls: {list: 'prs', listFiles: 'files', get: async () => ({data: state.pr}),
       merge: async args => {state.merged.push(args); return {data: {merged: true, sha: 'merged'}};}},
     repos: {get: async () => ({data: {}}), getContent: async args => ({data: {
-      type: 'file', encoding: 'base64', content: Buffer.from(args.ref === 'base' ? state.before : state.after).toString('base64'),
+      type: 'file', encoding: 'base64', content: Buffer.from(args.path === 'go.sum' ? (args.ref === 'base' ? state.oldSum : state.newSum) :
+        (args.ref === 'base' ? state.before : state.after)).toString('base64'),
     }})},
   }, graphql: async (query, variables) => {
     if (state.graphql) return state.graphql(query, variables);
@@ -109,3 +110,47 @@ test('read-only GITHUB_TOKEN can query merge methods', {skip: !process.env.MERGE
     return result.data;
   };});
 });
+
+const hash = 'h1:' + 'A'.repeat(43) + '=';
+function goScenario(change = () => {}) {
+  return scenario(s => {
+    s.files = ['go.mod', 'go.sum'].map(filename => ({filename, status: 'modified'}));
+    s.pr.changed_files = 2;
+    s.before = 'module example.org/test\n\ngo 1.25\n\nrequire golang.org/x/sys v0.9.1\n' +
+      '\nrequire (\n\tgolang.org/x/time v0.2.0 // indirect\n)\n';
+    s.oldSum = ['golang.org/x/sys v0.9.1', 'golang.org/x/time v0.2.0', 'example.org/other v1.0.0']
+      .map(key => key + ' ' + hash + '\n' + key + '/go.mod ' + hash + '\n').join('');
+    const bump = text => text.replaceAll('v0.9.1', 'v0.10.0').replaceAll('v0.2.0', 'v0.2.1');
+    s.after = bump(s.before);
+    s.newSum = bump(s.oldSum);
+    change(s);
+  });
+}
+for (const name of ['sync', 'sys', 'term', 'text']) {
+  test('merges x/' + name + ' minor and indirect x/time patch', async () => {
+    const result = await goScenario(s => {
+      for (const key of ['before', 'after', 'oldSum', 'newSum']) s[key] = s[key].replaceAll('/sys', '/' + name);
+    });
+    assert.deepEqual(result.map(m => m.sha), ['tested']);
+  });
+}
+for (const [name, change] of Object.entries({
+  'unlisted module': s => {
+    for (const key of ['before', 'after', 'oldSum', 'newSum']) s[key] = s[key].replaceAll('/sys', '/net');
+  },
+  'go version': s => {s.after = s.after.replace('1.25', '1.26');},
+  'toolchain': s => {s.after += 'toolchain go1.26.0\n';},
+  'replace': s => {s.after += 'replace example.org/other => ../other\n';},
+  'indirect flag': s => {s.after = s.after.replace(' // indirect', '');},
+  'extra sum': s => {s.newSum += 'example.org/new v1.0.0 ' + hash + '\n';},
+  'unrelated removal': s => {s.newSum = s.newSum.split('example.org')[0];},
+  'rewritten checksum': s => {s.newSum = s.newSum.replace('other v1.0.0 h1:A', 'other v1.0.0 h1:B');},
+  'missing new checksums': s => {s.newSum = s.oldSum;},
+  'missing sum file': s => {s.files.pop(); s.pr.changed_files--;},
+  'extra file': s => {s.files.push({filename: 'main.go', status: 'modified'}); s.pr.changed_files++;},
+  'failed CI': s => {s.latest.conclusion = 'failure';},
+  ...Object.fromEntries(['v1.0.0', 'v0.8.9', 'v0.9.0', 'v0.10.0-rc.1', 'v0.10.0-20260101000000-abcdef123456']
+    .map(version => [version, s => {
+      for (const key of ['after', 'newSum']) s[key] = s[key].replaceAll('v0.10.0', version);
+    }])),
+})) test('rejects Go update: ' + name, async () => assert.deepEqual(await goScenario(change), []));

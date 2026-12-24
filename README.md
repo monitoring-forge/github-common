@@ -10,19 +10,43 @@
 - .golangci.yml
 
 
-## Songmu/tagpr 更新の自動マージ
+## Dependabot 更新の自動マージ
+
+### Songmu/tagpr
 
 `.github/workflows/dependabot-auto-merge.yml` を各リポジトリに同期します。
 Dependabot の GitHub Actions 更新では `Songmu/tagpr` を専用の `tagpr` グループに分離し、
 他の依存関係を含む PR は自動マージしません。既存の `dependencies` グループの PR でも、
 実際の差分が tagpr の参照更新だけなら対象になります。メジャー更新も対象です。
+変更できるのは既存の `.github/workflows/*.yml` / `*.yaml` 内の
+`uses: Songmu/tagpr@...` の参照と同行のコメントのみです。
 
-次の条件をすべて満たす場合、テスト完了後にマージします。
+### Go モジュール
+
+通常のバージョン更新では、以下の5モジュールの minor / patch 更新を
+`golang-x` グループにまとめます。自動マージの判定には PR 名やグループ名を使わず、
+セキュリティ更新を含めて以下の条件を適用します。通常更新の cooldown は7日です。
+セキュリティ更新には cooldown が適用されません。
+
+- 許可対象は `golang.org/x/sync`、`golang.org/x/sys`、`golang.org/x/term`、
+  `golang.org/x/text`、`golang.org/x/time` です。
+- 変更ファイルはルートにある既存の `go.mod` と `go.sum` の2つに限ります。
+- `go.mod` では既存の require（間接依存を含む）の正式版 vX.Y.Z の同一メジャー内での
+  引き上げだけを許可します。go、toolchain、replace、依存の追加・削除、整形変更も対象外です。
+- `go.sum` では対象の旧版の行の削除と新版の行の追加だけを許可します。
+  各新版のモジュール本体のハッシュが新たに追加され、対応する /go.mod のハッシュも
+  更新後に存在することが必要です。既存の同一キーのハッシュ変更は拒否します。
+  判定は差分と形式の確認に限られ、ハッシュの正当性は配布先の Go CI で検証してください。
+
+対象を変更するときは、両方の Dependabot 設定、ワークフローの allowed、テストを合わせて更新してください。
+
+### 共通条件
+
+上記いずれかの差分条件に加え、次の条件をすべて満たす場合にマージします。
 
 - PR の作成者が `dependabot[bot]` で、同じリポジトリのブランチからデフォルトブランチへの PR である。
 - `.github/workflows/test.yml` または `.github/workflows/ci.yml` の `test` / `Tests` / `CI` が成功した。
 - 成功した実行が PR の最新コミットに対応し、再実行や新しい実行で置き換えられていない。
-- 変更ファイルは既存の `.github/workflows/*.yml` / `*.yaml` のみで、変更内容は `uses: Songmu/tagpr@...` の参照と同行のコメントのみである。
 
 `workflow_run` でテスト終了後に起動し、PR のコード・成果物・キャッシュは実行しません。
 GitHub API にマージ対象のコミット SHA を渡し、判定後に追加されたコミットのマージを防ぎます。
