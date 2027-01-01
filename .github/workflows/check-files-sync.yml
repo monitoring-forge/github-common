@@ -1,0 +1,66 @@
+name: Check files-sync targets
+on:
+  schedule:
+    - cron: '17 0 * * 1'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+concurrency:
+  group: check-files-sync-targets
+  cancel-in-progress: false
+
+jobs:
+  check:
+    if: github.repository == 'monitoring-forge/github-common' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
+
+      - uses: actions/create-github-app-token@acaece7d8da19e4b5d04e168913c70a76932682e # v3
+        id: inventory
+        with:
+          client-id: ${{ secrets.CLIENT_ID }}
+          private-key: ${{ secrets.APP_PRIVATE_KEY }}
+          owner: ${{ github.repository_owner }}
+          permission-contents: read
+          permission-pull-requests: read
+
+      - uses: actions/github-script@3a2844b7e9c422d3c10d287c895573f7108da1b3 # v9.0.0
+        id: targets
+        with:
+          github-token: ${{ steps.inventory.outputs.token }}
+          script: |
+            await require('./.github/scripts/files-sync-targets.cjs').check({github, context, core});
+
+      - uses: actions/create-github-app-token@acaece7d8da19e4b5d04e168913c70a76932682e # v3
+        if: steps.targets.outputs.changed == 'true'
+        id: writer
+        with:
+          client-id: ${{ secrets.CLIENT_ID }}
+          private-key: ${{ secrets.APP_PRIVATE_KEY }}
+          owner: ${{ github.repository_owner }}
+          repositories: ${{ github.event.repository.name }}
+          permission-contents: write
+          permission-pull-requests: write
+
+      - name: Propose sync targets
+        if: steps.targets.outputs.changed == 'true'
+        env:
+          GH_TOKEN: ${{ steps.writer.outputs.token }}
+          branch: ${{ steps.targets.outputs.branch }}
+          BODY: ${{ steps.targets.outputs.body }}
+        run: |
+          set -euo pipefail
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          git add .github/files-sync-config.yaml
+          git commit -m 'chore: update files-sync targets'
+          gh auth setup-git
+          git fetch origin main
+          test "$(git rev-parse FETCH_HEAD)" = "$GITHUB_SHA"
+          git push origin "HEAD:refs/heads/$branch"
+          gh pr create --base main --head "$branch" --title 'chore: update files-sync targets' --body "$BODY"
