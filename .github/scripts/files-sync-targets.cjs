@@ -21,8 +21,8 @@ function reconcile(text, ignore, repos, self) {
     if (!line.startsWith('      - ') || !name.test(entry)) throw new Error('Unexpected repository line: ' + line);
     return entry;
   });
-  const keep = current.filter(r => !excluded.has(r.toLowerCase()));
-  const removed = current.filter(r => excluded.has(r.toLowerCase()));
+  const keep = current.filter(r => !excluded.has(r.toLowerCase()) || r.toLowerCase() === self.toLowerCase());
+  const removed = current.filter(r => excluded.has(r.toLowerCase()) && r.toLowerCase() !== self.toLowerCase());
   const seen = new Set([...excluded, ...current.map(r => r.toLowerCase())]);
   const added = [];
   for (const {full_name: repo, archived, disabled, fork} of repos) {
