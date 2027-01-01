@@ -48,3 +48,4 @@ patterns:
       - monitoring-forge/sampdo
       - monitoring-forge/linebuf
       - monitoring-forge/egressguard
+      - monitoring-forge/go-haproxy
