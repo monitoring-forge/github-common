@@ -1,5 +1,9 @@
 # Changelog
 
+## [v0.0.11](https://github.com/monitoring-forge/github-common/compare/v0.0.10...v0.0.11) - 2027-01-01
+
+- test phase2 add comment by @kazeburo in https://github.com/monitoring-forge/github-common/pull/55
+
 ## [v0.0.10](https://github.com/monitoring-forge/github-common/compare/v0.0.9...v0.0.10) - 2027-01-01
 
 - ci: bump Songmu/tagpr from 1.22.0 to 1.22.1 in the tagpr group by @dependabot[bot] in https://github.com/monitoring-forge/github-common/pull/46
