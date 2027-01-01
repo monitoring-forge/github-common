@@ -31,7 +31,7 @@ function reconcile(text, ignore, repos, self) {
     added.push(repo);
     seen.add(repo.toLowerCase());
   }
-  added.sort();
+  added.sort((a, b) => a.localeCompare(b, 'en'));
   const targets = keep.concat(added);
   if (!targets.length) throw new Error('Refusing to empty sync targets');
   const content = parts[0] + '\n    repositories:\n' + targets.map(r => '      - ' + r + '\n').join('');
