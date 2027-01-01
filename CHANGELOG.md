@@ -1,5 +1,16 @@
 # Changelog
 
+## [v0.0.10](https://github.com/monitoring-forge/github-common/compare/v0.0.9...v0.0.10) - 2027-01-01
+
+- ci: bump Songmu/tagpr from 1.22.0 to 1.22.1 in the tagpr group by @dependabot[bot] in https://github.com/monitoring-forge/github-common/pull/46
+- ci: bump actions/create-github-app-token from 3.4.0 to 3.5.0 in the dependencies group by @dependabot[bot] in https://github.com/monitoring-forge/github-common/pull/47
+- feat: files-sync の同期先を毎週確認し、設定変更のPRを作成する by @kazeburo in https://github.com/monitoring-forge/github-common/pull/49
+- chore: update files-sync targets by @monitoring-forge-files-sync-action[bot] in https://github.com/monitoring-forge/github-common/pull/50
+- ci: refine PR-Agent review instructions and use Claude Sonnet 5.6 as fallback by @kazeburo in https://github.com/monitoring-forge/github-common/pull/51
+- add ignore by @kazeburo in https://github.com/monitoring-forge/github-common/pull/52
+- CI 成功後に file-sync の PR を自動マージする by @kazeburo in https://github.com/monitoring-forge/github-common/pull/53
+- only 2 sync for automerge test by @kazeburo in https://github.com/monitoring-forge/github-common/pull/54
+
 ## [v0.0.9](https://github.com/monitoring-forge/github-common/compare/v0.0.8...v0.0.9) - 2026-12-24
 
 - ci: bump wadackel/files-sync-action from 4.0.2 to 4.5.2 in the dependencies group by @dependabot[bot] in https://github.com/monitoring-forge/github-common/pull/43
