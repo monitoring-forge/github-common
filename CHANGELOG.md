@@ -1,5 +1,9 @@
 # Changelog
 
+## [v0.0.12](https://github.com/monitoring-forge/github-common/compare/v0.0.11...v0.0.12) - 2027-01-01
+
+- chore: update files-sync targets by @monitoring-forge-files-sync-action[bot] in https://github.com/monitoring-forge/github-common/pull/57
+
 ## [v0.0.11](https://github.com/monitoring-forge/github-common/compare/v0.0.10...v0.0.11) - 2027-01-01
 
 - test phase2 add comment by @kazeburo in https://github.com/monitoring-forge/github-common/pull/55
