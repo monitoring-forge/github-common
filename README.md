@@ -37,7 +37,29 @@ monitoring-forge/example
 次のリリースから除外するにはリリース前に一覧の変更もマージしてください。
 配布済みファイルは削除しません。
 
-## Dependabot 更新の自動マージ
+## Dependabot と file-sync の自動マージ
+
+### file-sync
+
+同期先で `.github/workflows/dependabot-auto-merge.yml` が次の条件を確認します。
+files-sync-action の即時マージは有効にしません。
+
+- 作成者が `monitoring-forge-files-sync-action[bot]`（ID `312405152`）で、
+  同一リポジトリの `files-sync/monitoring-forge-github-common-0` から
+  デフォルトブランチへのドラフトでない PR に `automated` と `file-sync` の両ラベルがある。
+- 差分は上記4ファイルの追加・変更だけで、変更したファイルの Git blob とモードが
+  公開リポジトリ `monitoring-forge/github-common` の最新リリースと一致する。
+  `.github/dependabot.yml` は同期元の `.github/dependabot-for-sync.yml` と比較する。
+  新しいリリースで内容が変わった場合、古い差分はマージしない。
+- 最新の PR コミットで `test.yml`（test / Tests）または `ci.yml`（CI）が成功している。
+  両方が存在する場合は両方、`benchmark.yml` がある場合は PR の benchmark も必須。
+  未起動・実行中・失敗・無効の必須 Workflow がある間はマージしない。
+- 同じコミット・ブランチで push / pull_request の CodeQL 実行が確認できた場合も成功を待つ。
+  Bot でスキップされる PR Agent、リリース用の tagpr / release は対象外。
+
+同期対象ファイルや同期ブランチの命名を変更する際は、判定側も更新してください。
+初回配布の PR は手動でマージしてください。新しい判定は同期先のデフォルトブランチに
+反映されてから動作します。PR 作成前にテストが終了した場合はテストを再実行してください。
 
 ### Songmu/tagpr
 
@@ -67,13 +89,15 @@ Dependabot の GitHub Actions 更新では `Songmu/tagpr` を専用の `tagpr` �
 
 対象を変更するときは、両方の Dependabot 設定、ワークフローの allowed、テストを合わせて更新してください。
 
-### 共通条件
+### Dependabot の共通条件
 
 上記いずれかの差分条件に加え、次の条件をすべて満たす場合にマージします。
 
 - PR の作成者が `dependabot[bot]` で、同じリポジトリのブランチからデフォルトブランチへの PR である。
 - `.github/workflows/test.yml` または `.github/workflows/ci.yml` の `test` / `Tests` / `CI` が成功した。
 - 成功した実行が PR の最新コミットに対応し、再実行や新しい実行で置き換えられていない。
+
+### マージ処理（共通）
 
 `workflow_run` でテスト終了後に起動し、PR のコード・成果物・キャッシュは実行しません。
 GitHub API にマージ対象のコミット SHA を渡し、判定後に追加されたコミットのマージを防ぎます。
@@ -86,7 +110,7 @@ GitHub の「Allow auto-merge」設定には依存しません。
 事前に、既存 GitHub App を全対象リポジトリへインストールし、Actions Secrets の
 `CLIENT_ID` と `APP_PRIVATE_KEY` を各リポジトリから利用可能にしてください。
 Organization Secrets の場合は対象リポジトリへの公開範囲も確認してください。
-App は Contents / Pull requests の読み書き権限を使用します。Issues の権限は不要です。
+App は Contents / Pull requests の読み書き権限を使用します。同期 PR が Workflow ファイルを変更する場合のみ、マージ用トークンに Workflows の書き込み権限も要求します。
 Actions の読み取りは標準の `GITHUB_TOKEN` で行うため、App への追加権限は不要です。
 
 1. この変更を `main` にマージし、通常の tagpr リリースを行います。

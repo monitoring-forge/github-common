@@ -14,7 +14,7 @@ async function scenario(change = () => {}) {
   const run = {id: 1, workflow_id: 2, run_attempt: 1, status: 'completed', conclusion: 'success',
     event: 'push', head_sha: 'tested', head_branch: 'dependabot/github_actions/dependencies-123',
     head_repository: {full_name: fullName}, path: '.github/workflows/test.yml'};
-  const pr = {number: 34, user: {login: 'dependabot[bot]'}, draft: false, changed_files: 1,
+  const pr = {number: 34, state: 'open', user: {login: 'dependabot[bot]'}, draft: false, changed_files: 1,
     head: {sha: 'tested', ref: run.head_branch, repo: {full_name: fullName}}, base: {ref: 'main', sha: 'base'}};
   const state = {run, eventRun: {...run}, pr, latest: {...run},
     files: [{filename: '.github/workflows/tagpr.yml', status: 'modified'}],
@@ -23,17 +23,22 @@ async function scenario(change = () => {}) {
     repository: {mergeCommitAllowed: true, squashMergeAllowed: true, rebaseMergeAllowed: true}, merged: []};
   change(state);
   const github = {rest: {
-    actions: {getWorkflowRun: async () => ({data: state.run}), listWorkflowRuns: 'runs'},
+    git: {getTree: async ({repo, tree_sha}) => {
+      const source = repo === 'github-common';
+      assert.equal(tree_sha, source ? 'v1' : 'tested');
+      return {data: {tree: source ? state.source : state.head}};
+    }},
+    actions: {listRepoWorkflows: 'workflows', listWorkflowRunsForRepo: 'checks', getWorkflowRun: async () => ({data: state.run}), listWorkflowRuns: 'runs'},
     pulls: {list: 'prs', listFiles: 'files', get: async () => ({data: state.pr}),
       merge: async args => {state.merged.push(args); return {data: {merged: true, sha: 'merged'}};}},
-    repos: {get: async () => ({data: {}}), getContent: async args => ({data: {
+    repos: {getLatestRelease: async () => ({data: {tag_name: 'v1'}}), get: async () => ({data: {}}), getContent: async args => ({data: {
       type: 'file', encoding: 'base64', content: Buffer.from(args.path === 'go.sum' ? (args.ref === 'base' ? state.oldSum : state.newSum) :
         (args.ref === 'base' ? state.before : state.after)).toString('base64'),
     }})},
   }, graphql: async (query, variables) => {
     if (state.graphql) return state.graphql(query, variables);
     return {repository: state.repository};
-  }, paginate: async (method) => ({runs: [state.latest], prs: [state.pr], files: state.files})[method]};
+  }, paginate: async (method) => ({checks: state.checks, workflows: state.workflows, runs: [state.latest], prs: [state.pr], files: state.files})[method]};
   const context = {repo: {owner: 'monitoring-forge', repo: 'flagrun'},
     payload: {workflow_run: state.eventRun, repository: {default_branch: 'main'}}};
   const outputs = {};
@@ -42,6 +47,7 @@ async function scenario(change = () => {}) {
   github.rest.pulls.merge = async () => {throw new Error('Default token must not merge');};
   await execute(github, context, core);
   if (outputs['pull-number']) {
+    assert.equal(outputs.workflows, state.workflowsPermission);
     await merge(appGithub, context, core, {env: {
       PR_NUMBER: outputs['pull-number'], HEAD_SHA: outputs['head-sha'], MERGE_METHOD: outputs['merge-method'],
     }});
@@ -154,3 +160,54 @@ for (const [name, change] of Object.entries({
       for (const key of ['after', 'newSum']) s[key] = s[key].replaceAll('v0.10.0', version);
     }])),
 })) test('rejects Go update: ' + name, async () => assert.deepEqual(await goScenario(change), []));
+
+function syncScenario(change = () => {}) {
+  return scenario(s => {
+    s.pr.user = {id: 312405152, login: 'monitoring-forge-files-sync-action[bot]'};
+    s.pr.labels = [{name: 'automated'}, {name: 'file-sync'}];
+    s.run.head_branch = s.pr.head.ref = 'files-sync/monitoring-forge-github-common-0';
+    s.files = [{filename: '.github/dependabot.yml', status: 'added'}];
+    s.source = [{path: '.github/dependabot-for-sync.yml', mode: '100644', sha: 'blob'}];
+    s.head = [{...s.source[0], path: s.files[0].filename}];
+    s.workflows = [{id: 2, path: s.run.path, state: 'active'}];
+    s.checks = [s.run];
+    change(s);
+    s.eventRun = {...s.run};
+    s.latest = {...s.run};
+  });
+}
+function benchmark(s) {
+  const path = '.github/workflows/benchmark.yml';
+  s.workflows.push({id: 3, path, state: 'active'});
+  s.checks.push({...s.run, id: 4, path, workflow_id: 3, event: 'pull_request'});
+}
+test('sync accepts mapped source files without workflow write permission', async () => {
+  assert.equal((await syncScenario())[0].sha, 'tested');
+});
+test('benchmark completion can trigger sync merge after tests, including workflow changes', async () => {
+  const result = await syncScenario(s => {
+    benchmark(s);
+    s.run = s.checks[1];
+    s.pr.changed_files++;
+    const path = '.github/workflows/dependabot-auto-merge.yml';
+    s.files.push({filename: path, status: 'modified'});
+    s.head.push({path, mode: '100644', sha: 'workflow'});
+    s.source.push(s.head[1]);
+    s.workflowsPermission = 'write';
+  });
+  assert.equal(result.length, 1);
+});
+for (const [name, change] of Object.entries({
+  'different bot': s => {s.pr.user.id++;},
+  'missing label': s => {s.pr.labels.pop();},
+  'unexpected branch': s => {s.pr.head.ref = s.run.head_branch = 'other';},
+  'unlisted path': s => {s.files[0].filename = 'README.md';},
+  'deleted file': s => {s.files[0].status = 'removed';},
+  'different blob': s => {s.head[0].sha = 'other';},
+  'symlink': s => {s.head[0].mode = '120000';},
+  'missing test': s => {benchmark(s); s.checks.shift(); s.run = s.checks[0];},
+  'missing benchmark': s => {benchmark(s); s.checks.pop();},
+  'failed benchmark': s => {benchmark(s); s.checks[1].conclusion = 'failure';},
+  'pending CodeQL': s => {s.checks.push({...s.run, path: 'dynamic/github-code-scanning/codeql', status: 'queued'});},
+  'failed second event': s => {s.checks.push({...s.run, event: 'pull_request', conclusion: 'failure'});},
+})) test('rejects sync: ' + name, async () => assert.deepEqual(await syncScenario(change), []));
